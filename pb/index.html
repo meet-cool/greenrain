@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="c"></canvas>
+
+    <script type="text/javascript">
+        (function() {
+            var c, ctx, max, intertime, width, height, chinese, chineseLen, drops, font_size, columns, draw;
+            var animationInterval = null;
+            
+            // 设置参数 - 完全保持原始代码雨的视觉效果
+            max = 0.975;
+            intertime = 50;
+            
+            c = document.getElementById('c');
+            ctx = c.getContext('2d');
+            
+            // 字符集 - 原始风格：0和1
+            chinese = '01'.split('');
+            chineseLen = chinese.length;
+            font_size = 10;
+            
+            // 初始化布局函数
+            function initLayout() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                c.width = width;
+                c.height = height;
+                columns = parseInt(width / font_size);
+                
+                // 重新初始化drops数组
+                drops = [];
+                for (var i = 0; i < columns; i++) {
+                    drops[i] = 1;
+                }
+            }
+            
+            // 获取当前时间字符串 (HH:MM:SS)
+            function getCurrentTime() {
+                var now = new Date();
+                var hours = String(now.getHours()).padStart(2, '0');
+                var minutes = String(now.getMinutes()).padStart(2, '0');
+                var seconds = String(now.getSeconds()).padStart(2, '0');
+                return hours + ':' + minutes + ':' + seconds;
+            }
+            
+            // 绘制亮绿色时间 (屏幕中上方偏下，字体更大)
+            function drawTime() {
+                if (!ctx) return;
+                var timeStr = getCurrentTime();
+                // 保存当前绘图状态
+                ctx.save();
+                // 设置亮绿色，带轻微发光效果
+                ctx.fillStyle = '#0f0';
+                ctx.shadowBlur = 0;
+                ctx.shadowColor = '#0f0';
+                // 字体更大：根据屏幕宽度自适应，最小28px，最大72px
+                var fontSize = Math.min(72, Math.max(28, Math.floor(width / 12)));
+                ctx.font = 'bold ' + fontSize + 'px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                // 计算位置：水平居中，垂直方向在屏幕高度约18%处（更靠下一些）
+                var x = width / 2;
+                var y = height * 0.18;
+                // 绘制文字背景半透明光晕增强可读性
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = '#0f0';
+                ctx.fillText(timeStr, x, y);
+                // 额外描边效果使时间更清晰
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#0f0';
+                ctx.fillText(timeStr, x, y);
+                ctx.restore();
+            }
+            
+            // 绘制函数 - 原始代码雨逻辑 + 时间显示
+            draw = function() {
+                if (!ctx) return;
+                // 原始代码雨绘制
+                ctx.fillStyle = "rgb(0, 0, 0, 0.15)";
+                ctx.fillRect(0, 0, width, height);
+                ctx.fillStyle = '#0f0';
+                ctx.font = (Math.random() * font_size) + 'px arial';
+                
+                for (var i = 0; i < columns; i++) {
+                    drops[i] = drops[i] || 1;
+                    var text = chinese[Math.floor(Math.random() * chineseLen)];
+                    ctx.fillText(text, i * font_size, drops[i] * font_size);
+                    if (drops[i] * font_size > c.height && Math.random() > max) {
+                        drops[i] = 1;
+                    }
+                    drops[i]++;
+                }
+                
+                // 在代码雨上方叠加时间显示（确保时间在最上层可见）
+                drawTime();
+            }
+            
+            // 窗口大小改变时重新调整布局
+            function handleResize() {
+                // 重新获取宽高并调整画布尺寸
+                width = window.innerWidth;
+                height = window.innerHeight;
+                c.width = width;
+                c.height = height;
+                
+                // 重新计算列数
+                var newColumns = parseInt(width / font_size);
+                
+                // 如果列数发生变化，重新初始化drops数组
+                if (newColumns !== columns) {
+                    columns = newColumns;
+                    drops = [];
+                    for (var i = 0; i < columns; i++) {
+                        drops[i] = 1;
+                    }
+                } else {
+                    // 列数不变时，确保drops数组长度正确
+                    if (drops.length !== columns) {
+                        drops = [];
+                        for (var i = 0; i < columns; i++) {
+                            drops[i] = 1;
+                        }
+                    }
+                }
+            }
+            
+            // 启动动画
+            function startAnimation() {
+                if (animationInterval) clearInterval(animationInterval);
+                animationInterval = setInterval(draw, intertime);
+            }
+            
+            // 初始化
+            initLayout();
+            startAnimation();
+            
+            // 监听窗口大小变化 - 自动更改布局
+            window.addEventListener('resize', function() {
+                handleResize();
+            });
+            
+            // 全屏相关函数
+            function isFullscreen() {
+                return !!(document.fullscreenElement || 
+                         document.webkitFullscreenElement || 
+                         document.mozFullScreenElement || 
+                         document.msFullscreenElement);
+            }
+            
+            function requestFullscreen(element) {
+                var el = element || document.documentElement;
+                var method = el.requestFullscreen ||
+                             el.webkitRequestFullscreen ||
+                             el.mozRequestFullScreen ||
+                             el.msRequestFullscreen;
+                if (method) {
+                    method.call(el);
+                }
+            }
+            
+            function exitFullscreen() {
+                var method = document.exitFullscreen ||
+                             document.webkitExitFullscreen ||
+                             document.mozCancelFullScreen ||
+                             document.msExitFullscreen;
+                if (method) {
+                    method.call(document);
+                }
+            }
+            
+            function toggleFullscreen() {
+                if (isFullscreen()) {
+                    exitFullscreen();
+                } else {
+                    requestFullscreen(document.documentElement);
+                }
+            }
+            
+            // 点击画布切换全屏
+            c.addEventListener('click', function(e) {
+                e.stopPropagation();
+                toggleFullscreen();
+            });
+            
+            // 全屏变化时重新调整布局
+            function handleFullscreenChange() {
+                setTimeout(function() {
+                    handleResize();
+                }, 50);
+            }
+            
+            document.addEventListener('fullscreenchange', handleFullscreenChange);
+            document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+            document.addEventListener('mozfullscreenchange', handleFullscreenChange);
+            document.addEventListener('MSFullscreenChange', handleFullscreenChange);
+            
+            // 页面加载后自动尝试进入全屏
+            setTimeout(function() {
+                if (!isFullscreen()) {
+                    requestFullscreen(document.documentElement);
+                }
+            }, 100);
+        })();
+    </script>
+</body>
+
+</html>
